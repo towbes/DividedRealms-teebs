@@ -10,6 +10,7 @@ COMMON COMPANION COMMANDS
 /spawn specs opens the class and build picker; /spawn <class> <spec> creates that build (for macros).
 /raid 40 or /raid 80 enables a level-50 companion raid (total includes you).
 There is no /spawn 40 or /spawn 80 raid-size command.
+/companion brings characters from your own account; /companion sell <name|all> sells what they carry.
 /aggressive and /defensive control companion engagement.
 /grind, /tc and /disband are documented in their registrations below.
 Fresh accounts are normal players; the launcher GM option is OFF by default.
@@ -282,6 +283,20 @@ NORMAL PLAYER COMMANDS
   Toggle detailed combat log
   /combatstats <on/off>
   Handler: DOL.GS.Commands.CombatStatsCommandHandler
+
+/companion
+  Brings characters from your own account into your group; they keep what they earn
+  /companion - menu of your characters
+  /companion <name> - summon or send home
+  /companion <name> <class> - choose a class for a new character
+  /companion build <name> [build] - choose its training build
+  /companion spec <name> - training page: spend its points by hand
+  /companion train <name> <line> [levels] | autospend <name> on|off
+  /companion autoequip <name> on|off - replace worn gear with upgrades (off: only fill empty slots)
+  /companion respec <name> <line|all> - free respec, asks first
+  /companion sell <name|all> - show what it would sell to your targeted merchant; add confirm to sell it
+  /companion list | dismiss <name|all> - list shows each companion's Master Level and /bots adds habit
+  Handler: DOL.GS.Commands.CompanionCommandHandler
 
 /confuse
   Confused

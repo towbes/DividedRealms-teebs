@@ -32,6 +32,12 @@ counts for Bring A Friend. It is still a real character:
   the old piece goes into its backpack. Auto-equip is off by default, so gear you chose stays on.
   Switching it on also wears upgrades already in its backpack. To take shared group drops, the
   group's autosplit loot setting must be on.
+- A drop rolled for the companion that it does not wear stays in its backpack until that is full; then its drops go to
+  the group.
+- `/companion sell` empties that backpack at the merchant you have targeted (the Merchant Summoning Gem's works), at the
+  normal price, into your shared money. It sells ordinary gear and junk trophies. It keeps the best upgrade per slot for
+  the companion, for you and for your other summoned companions, and everything worn, bound, stacked, not gear, or above
+  its level. The list for one name shows every item and who an upgrade is for; `all` shows a total for each companion.
 - Coin needs nothing extra: money is shared per realm across the account, so the owner's normal
   pickup already fills the same wallet.
 - When dismissed, removed from the group, or when you log out, it is saved where it stands
@@ -50,6 +56,8 @@ counts for Bring A Friend. It is still a real character:
 | `/companion train <name> <line> [levels]` | Train a line by hand (e.g. `/companion train Kalia Two Handed 5`) |
 | `/companion autospend <name> [on\|off]` | Show or switch auto-spend along its build |
 | `/companion autoequip <name> [on\|off]` | Show or switch replacing worn gear with upgrades |
+| `/companion sell <name\|all>` | With a merchant targeted: show what it would sell and for how much. Nothing is sold yet |
+| `/companion sell <name\|all> confirm` | Sell exactly what was just shown (within two minutes) |
 | `/companion respec <name> <line\|all>` | Free respec of one line or every line (asks first) |
 | `/companion list` | Your characters, their level and whether they can come |
 | `/companion dismiss <name or all>` | Send home and save |
@@ -76,6 +84,7 @@ counts for Bring A Friend. It is still a real character:
 | `.../AccountCompanions/GameBot.AccountCompanion.cs` | `partial class GameBot`: build from a `DbCoreCharacter`, XP, auto-train, upgrades, saving |
 | `.../AccountCompanions/AccountCompanionManager.cs` | Summon, dismiss, class choice, build choice, loot hand-off |
 | `.../AccountCompanions/AccountCompanionRecord.cs` | New table `account_companions` (saved build plan and the auto-spend switch) |
+| `.../AccountCompanions/CompanionVendor.cs` | `/companion sell`: what may be sold, the preview and the sale |
 | `source/server/GameServer/commands/playercommands/CompanionCommand.cs` | `/companion`, its popup menu and the training page |
 | `source/server/Tests/UnitTests/UT_AccountCompanion.cs` | Rule tests |
 

@@ -52,16 +52,22 @@ namespace DOL.UnitTests
 
         private static readonly IObjectDatabase Db = DispatchProxy.Create<IObjectDatabase, EmptyDb>();
         private GameServer _previous;
+        private PetTestLanguageScope _language;
 
         [SetUp]
         public void SetUp()
         {
+            _language = new PetTestLanguageScope();
             _previous = GameServer.Instance;
             GameServer.LoadTestDouble((TestServer)RuntimeHelpers.GetUninitializedObject(typeof(TestServer)));
         }
 
         [TearDown]
-        public void TearDown() => GameServer.LoadTestDouble(_previous);
+        public void TearDown()
+        {
+            GameServer.LoadTestDouble(_previous);
+            _language.Dispose();
+        }
 
         private static Player NewPlayer(eAutoLootMode mode = eAutoLootMode.Upgrades)
         {

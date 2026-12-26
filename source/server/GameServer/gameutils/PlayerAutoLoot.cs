@@ -171,6 +171,10 @@ namespace DOL.GS
             }
         }
 
+        /// <summary>What the item is worth to the player on its own, to rank several upgrades for one slot.</summary>
+        public static int Worth(GamePlayer player, DbInventoryItem item) =>
+            BotGearValue.Value(BotGearValue.Profile.For(player), item, null);
+
         /// <summary>
         /// True when the player holds fewer pieces than the slots they fill, or the new one beats the weakest piece they
         /// would still use (the second best ring, the best helm) by more than the margin.
@@ -204,7 +208,8 @@ namespace DOL.GS
 
         private static bool IsShield(DbInventoryItem item) => item.Object_Type == (int)eObjectType.Shield;
 
-        private static eInventorySlot[] SlotsOf(eInventorySlot slot) => slot switch
+        /// <summary>The slots an item of this type can be worn in; empty for anything that is not worn or wielded.</summary>
+        public static eInventorySlot[] SlotsOf(eInventorySlot slot) => slot switch
         {
             eInventorySlot.LeftRing or eInventorySlot.RightRing => [eInventorySlot.LeftRing, eInventorySlot.RightRing],
             eInventorySlot.LeftBracer or eInventorySlot.RightBracer => [eInventorySlot.LeftBracer, eInventorySlot.RightBracer],

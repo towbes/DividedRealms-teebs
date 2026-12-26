@@ -249,6 +249,7 @@ namespace DOL.GS.Commands
         "/companion train <name> <line> [levels] | autospend <name> on|off",
         "/companion autoequip <name> on|off - replace worn gear with upgrades (off: only fill empty slots)",
         "/companion respec <name> <line|all> - free respec, asks first",
+        "/companion sell <name|all> - show what it would sell to your targeted merchant; add confirm to sell it",
         "/companion list | dismiss <name|all> - list shows each companion's Master Level and /bots adds habit")]
     public sealed class CompanionCommandHandler : AbstractCommandHandler, ICommandHandler
     {
@@ -295,6 +296,9 @@ namespace DOL.GS.Commands
                     return;
                 case "autoequip":
                     AutoEquip(player, args);
+                    return;
+                case "sell":
+                    Sell(player, args);
                     return;
             }
 
@@ -499,6 +503,19 @@ namespace DOL.GS.Commands
         internal static string AutoEquipMessage(string name, bool on) => on
             ? $"{name} will replace what it wears with upgrades. The old piece goes into its backpack."
             : $"{name} will keep what it wears and only fill empty slots.";
+
+        private static void Sell(GamePlayer player, string[] args)
+        {
+            if (args.Length is < 3 or > 4 || args.Length == 4 && !args[3].Equals("confirm", StringComparison.OrdinalIgnoreCase))
+            {
+                player.Out.SendMessage("Usage: /companion sell <name|all>, then /companion sell <name|all> confirm", eChatType.CT_System, eChatLoc.CL_SystemWindow);
+                return;
+            }
+            if (args.Length == 4)
+                CompanionVendor.Confirm(player, args[2]);
+            else
+                CompanionVendor.Preview(player, args[2]);
+        }
 
         private static void AutoEquip(GamePlayer player, string[] args)
         {
