@@ -276,6 +276,50 @@ namespace DOL.GS
             SaveAccountCompanion("autospend");
         }
 
+        /// <summary>On: upgrades replace worn gear. Off (the default): drops only fill empty equipment slots.</summary>
+        internal bool CompanionAutoEquip => CompanionRecord?.AutoEquip == true;
+
+        /// <summary>Switches auto-equip. Switching it on also wears the upgrades already in the backpack.</summary>
+        internal void SetCompanionAutoEquip(bool on)
+        {
+            if (CompanionRecord == null || CompanionRecord.AutoEquip == on)
+                return;
+            CompanionRecord.AutoEquip = on;
+            CompanionRecord.Dirty = true;
+            _companionDirty = true;
+            if (on)
+                EquipCompanionBackpackUpgrades();
+            SaveAccountCompanion("autoequip");
+        }
+
+        private void EquipCompanionBackpackUpgrades()
+        {
+            if (!IsAlive || Inventory == null)
+                return;
+            // Each pass wears the largest gain, then scores the rest against the new gear. Bounded by the backpack size.
+            for (int pass = (int)eInventorySlot.FirstBackpack; pass <= (int)eInventorySlot.LastBackpack; pass++)
+            {
+                DbInventoryItem best = null;
+                int bestGain = 0;
+                for (eInventorySlot slot = eInventorySlot.FirstBackpack; slot <= eInventorySlot.LastBackpack; slot++)
+                {
+                    DbInventoryItem item = Inventory.GetItem(slot);
+                    if (item == null || item.IsStackable)
+                        continue;
+                    int gain = CompanionUpgradeValue(this, item);
+                    if (gain > bestGain)
+                    {
+                        best = item;
+                        bestGain = gain;
+                    }
+                }
+                if (best == null || !AutonomousBotEconomy.TryGetEquipmentUpgrade(this, best, out eInventorySlot equipSlot) ||
+                    !WearCompanionBackpackItem((eInventorySlot)best.SlotPosition, equipSlot))
+                    return;
+                Owner?.Out.SendMessage($"{Name} equips {best.GetName(1, false)}.", eChatType.CT_Loot, eChatLoc.CL_SystemWindow);
+            }
+        }
+
         /// <summary>The lines the owner can train, in the class's own order.</summary>
         internal List<Specialization> CompanionTrainableLines() =>
             GetSpecList().Where(spec => spec.Trainable).ToList();
@@ -742,30 +786,46 @@ namespace DOL.GS
         }
 
         /// <summary>
-        /// Takes a dropped item only when it fits an empty equipment slot this companion can use, and wears it.
+        /// Takes a dropped item only when it fits an empty equipment slot this companion can use, and wears it. With
+        /// auto-equip on it also replaces worn gear with an upgrade; the old piece goes into the backpack.
         /// Nothing is taken when the backpack is full.
         /// Discord 2026-11-17 (BornToReignGamingYT): companions the player had dressed by hand took off that armour for
-        /// random drops the gear score rated higher. The player chooses what an account companion wears; a drop for a
-        /// slot that is already filled goes into its backpack instead (TryCompanionAutoPickUpItem: "keeps").
+        /// random drops the gear score rated higher. So auto-equip is off by default, and a drop for a slot that is
+        /// already filled then goes into its backpack instead (TryCompanionAutoPickUpItem: "keeps").
         /// </summary>
         internal bool TryTakeCompanionUpgrade(DbInventoryItem item)
         {
             if (!IsAccountCompanion || !IsAlive || Inventory == null || item == null || item.IsStackable ||
                 !AutonomousBotEconomy.TryGetEquipmentUpgrade(this, item, out eInventorySlot equipSlot) ||
-                !CompanionWearsInto(Inventory.GetItem(equipSlot)))
+                !CompanionWearsInto(Inventory.GetItem(equipSlot), CompanionAutoEquip))
                 return false;
 
             eInventorySlot backpack = Inventory.FindFirstEmptySlot(eInventorySlot.FirstBackpack, eInventorySlot.LastBackpack);
             if (backpack == eInventorySlot.Invalid || !Inventory.AddItem(backpack, item))
                 return false;
-            if (!Inventory.MoveItem(backpack, equipSlot, 1))
-            {
-                // Kept in the backpack: still the companion's loot, saved with its character.
-                _companionDirty = true;
-                return true;
-            }
+            // If the move fails it stays in the backpack: still the companion's loot, saved with its character.
+            WearCompanionBackpackItem(backpack, equipSlot);
+            _companionDirty = true;
+            return true;
+        }
+
+        /// <summary>Moves a backpack item into an equipment slot; a piece already worn there swaps into the backpack.</summary>
+        private bool WearCompanionBackpackItem(eInventorySlot backpack, eInventorySlot equipSlot)
+        {
+            DbInventoryItem item = Inventory.GetItem(backpack);
+            DbInventoryItem replaced = Inventory.GetItem(equipSlot);
+            if (item == null || !Inventory.MoveItem(backpack, equipSlot, 1))
+                return false;
 
             RefreshItemBonuses();
+            if (replaced != null)
+            {
+                // The combat code holds references to the items in hand: refresh them, or it keeps swinging the old one.
+                if (!HoldsWeaponSet(ActiveWeaponSlot))
+                    SwitchWeapon(ActiveWeaponSlot);
+                else
+                    BroadcastLivingEquipmentUpdate();
+            }
             if (CharacterClass?.ID == (int)eCharacterClass.Savage &&
                 BotWeaponStats.IsMeleeWeapon((eObjectType)item.Object_Type))
                 EnsureBotWeaponReady();
@@ -814,13 +874,13 @@ namespace DOL.GS
             return store() ? TryPickUpResult.Success : TryPickUpResult.Blocked;
         }
 
-        /// <summary>An account companion puts a drop on only into an empty slot; it never replaces what it wears.</summary>
-        public static bool CompanionWearsInto(DbInventoryItem worn) => worn == null;
+        /// <summary>An account companion replaces what it wears only with auto-equip on; an empty slot it always fills.</summary>
+        public static bool CompanionWearsInto(DbInventoryItem worn, bool autoEquip) => worn == null || autoEquip;
 
         internal static int CompanionUpgradeValue(GameBot bot, DbInventoryItem item)
         {
             if (!AutonomousBotEconomy.TryGetEquipmentUpgrade(bot, item, out eInventorySlot slot) ||
-                !CompanionWearsInto(bot.Inventory.GetItem(slot)))
+                !CompanionWearsInto(bot.Inventory.GetItem(slot), bot.CompanionAutoEquip))
                 return int.MinValue;
             return AutonomousBotEconomy.EquipmentGain(bot, item, bot.Inventory.GetItem(slot));
         }

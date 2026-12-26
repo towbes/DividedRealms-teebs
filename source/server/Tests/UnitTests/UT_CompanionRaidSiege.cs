@@ -59,10 +59,14 @@ namespace DOL.UnitTests
         }
 
         [Test]
-        public void AccountCompanionsOnlyWearDropsIntoEmptySlots()
+        public void AccountCompanionsReplaceWornGearOnlyWithAutoEquipOn()
         {
-            Assert.That(GameBot.CompanionWearsInto(null), Is.True);
-            Assert.That(GameBot.CompanionWearsInto(new DOL.Database.DbInventoryItem()), Is.False);
+            var worn = new DOL.Database.DbInventoryItem();
+            Assert.That(GameBot.CompanionWearsInto(null, false), Is.True);
+            Assert.That(GameBot.CompanionWearsInto(null, true), Is.True);
+            Assert.That(GameBot.CompanionWearsInto(worn, false), Is.False);
+            Assert.That(GameBot.CompanionWearsInto(worn, true), Is.True);
+            Assert.That(new AccountCompanionRecord().AutoEquip, Is.False, "off by default");
         }
 
         [Test]

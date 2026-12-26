@@ -27,8 +27,11 @@ counts for Bring A Friend. It is still a real character:
   reset line goes back to 1 (an autotrained line to its free levels), the styles and abilities
   of the lost levels go, and the points are free to spend again. Not while the companion is
   fighting or casting.
-- It takes a dropped item only when it is an upgrade it will wear; the old piece goes into its
-  backpack. The group's autosplit loot setting must be on.
+- It wears a dropped item that fits an **empty** equipment slot. Gear it already wears is replaced
+  only with **auto-equip** on (`/companion autoequip <name> on`): then a clear upgrade is worn and
+  the old piece goes into its backpack. Auto-equip is off by default, so gear you chose stays on.
+  Switching it on also wears upgrades already in its backpack. To take shared group drops, the
+  group's autosplit loot setting must be on.
 - Coin needs nothing extra: money is shared per realm across the account, so the owner's normal
   pickup already fills the same wallet.
 - When dismissed, removed from the group, or when you log out, it is saved where it stands
@@ -46,6 +49,7 @@ counts for Bring A Friend. It is still a real character:
 | `/companion spec <name>` | Clickable training page for a companion that is with you |
 | `/companion train <name> <line> [levels]` | Train a line by hand (e.g. `/companion train Kalia Two Handed 5`) |
 | `/companion autospend <name> [on\|off]` | Show or switch auto-spend along its build |
+| `/companion autoequip <name> [on\|off]` | Show or switch replacing worn gear with upgrades |
 | `/companion respec <name> <line\|all>` | Free respec of one line or every line (asks first) |
 | `/companion list` | Your characters, their level and whether they can come |
 | `/companion dismiss <name or all>` | Send home and save |
