@@ -20,6 +20,9 @@ namespace DOL.GS
         // Off by default (and for rows saved before this column existed): the owner trains the
         // companion's lines by hand with /companion spec. On, it spends free points along BuildPlan.
         [DataElement(AllowDbNull = false)] public bool AutoTrain { get; set; }
+        // Off by default (and for rows saved before this column existed): drops go only into empty equipment slots.
+        // On (/companion autoequip), an upgrade also replaces what the companion wears.
+        [DataElement(AllowDbNull = false)] public bool AutoEquip { get; set; }
         // Standing orders from /bots stance, assist and role ("stance=passive;assist=Gwarp;role=heal"), put back on
         // summon (CompanionOrders). Empty for rows saved before this column existed.
         [DataElement(AllowDbNull = true)] public string Orders { get; set; } = string.Empty;

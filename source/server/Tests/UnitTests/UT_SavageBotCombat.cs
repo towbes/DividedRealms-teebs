@@ -305,6 +305,8 @@ public class UT_SavageBotCombat
         private CompanionSavage() : base((OfflineWorldBotRecord)null) { }
         public int Switches;
         public GameObject AttackTarget;
+        public override bool IsAlive => true;
+        public override void RefreshItemBonuses() { }
         public override byte Level => 50;
         public override ICharacterClass CharacterClass => new ClassSavage();
         public override bool HasAbilityToUseItem(DbItemTemplate item) => true;
@@ -322,6 +324,28 @@ public class UT_SavageBotCombat
             typeof(GameLiving).GetField("_activeLeftWeapon", flags)!.SetValue(this,
                 slot == eActiveWeaponSlot.Standard ? Inventory.GetItem(eInventorySlot.LeftHandWeapon) : null);
         }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void AccountCompanionReplacesAWornWeaponOnlyWithAutoEquipOn(bool autoEquip)
+    {
+        CompanionSavage bot = AccountSavage(eObjectType.Hammer);
+        typeof(GameBot).GetProperty("CompanionRecord", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(bot, new AccountCompanionRecord { AutoEquip = autoEquip });
+        DbInventoryItem worn = Weapon(eObjectType.Hammer, eInventorySlot.TwoHandWeapon, 20, 3);
+        DbInventoryItem upgrade = Weapon(eObjectType.Hammer, eInventorySlot.TwoHandWeapon, 27, 5);
+        MethodInfo take = typeof(GameBot).GetMethod("TryTakeCompanionUpgrade", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        bool Take(DbInventoryItem item) => (bool)take.Invoke(bot, new object[] { item })!;
+        DbInventoryItem worse = Weapon(eObjectType.Hammer, eInventorySlot.TwoHandWeapon, 10, 1);
+        bot.Inventory.AddItem(eInventorySlot.TwoHandWeapon, worn);
+        bot.SwitchWeapon(eActiveWeaponSlot.TwoHanded);
+
+        Assert.That(Take(upgrade), Is.EqualTo(autoEquip));
+        Assert.That(Take(worse), Is.False, "never a worse weapon");
+        Assert.That(bot.Inventory.GetItem(eInventorySlot.TwoHandWeapon), Is.SameAs(autoEquip ? upgrade : worn));
+        Assert.That(bot.ActiveWeapon, Is.SameAs(autoEquip ? upgrade : worn), "the weapon in hand follows the slot");
+        Assert.That(bot.Inventory.GetItem(eInventorySlot.FirstBackpack), autoEquip ? Is.SameAs(worn) : Is.Null);
     }
 
     private static CompanionSavage AccountSavage(eObjectType planned)

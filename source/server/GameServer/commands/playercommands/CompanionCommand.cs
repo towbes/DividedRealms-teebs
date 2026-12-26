@@ -247,6 +247,7 @@ namespace DOL.GS.Commands
         "/companion build <name> [build] - choose its training build",
         "/companion spec <name> - training page: spend its points by hand",
         "/companion train <name> <line> [levels] | autospend <name> on|off",
+        "/companion autoequip <name> on|off - replace worn gear with upgrades (off: only fill empty slots)",
         "/companion respec <name> <line|all> - free respec, asks first",
         "/companion list | dismiss <name|all> - list shows each companion's Master Level and /bots adds habit")]
     public sealed class CompanionCommandHandler : AbstractCommandHandler, ICommandHandler
@@ -291,6 +292,9 @@ namespace DOL.GS.Commands
                 case "autospend":
                 case "autotrain":
                     AutoSpend(player, args);
+                    return;
+                case "autoequip":
+                    AutoEquip(player, args);
                     return;
             }
 
@@ -490,6 +494,36 @@ namespace DOL.GS.Commands
             }
             companion.SetCompanionAutoSpend(on);
             player.Out.SendMessage(AutoSpendMessage(companion), eChatType.CT_System, eChatLoc.CL_SystemWindow);
+        }
+
+        internal static string AutoEquipMessage(string name, bool on) => on
+            ? $"{name} will replace what it wears with upgrades. The old piece goes into its backpack."
+            : $"{name} will keep what it wears and only fill empty slots.";
+
+        private static void AutoEquip(GamePlayer player, string[] args)
+        {
+            const string usage = "Usage: /companion autoequip <name> on|off";
+            if (args.Length < 3)
+            {
+                player.Out.SendMessage(usage, eChatType.CT_System, eChatLoc.CL_SystemWindow);
+                return;
+            }
+            GameBot companion = ActiveCompanion(player, args[2]);
+            if (companion == null)
+                return;
+            if (args.Length < 4)
+            {
+                player.Out.SendMessage($"{companion.Name}'s auto-equip is {(companion.CompanionAutoEquip ? "on" : "off")}.", eChatType.CT_System, eChatLoc.CL_SystemWindow);
+                return;
+            }
+            bool on = args[3].Equals("on", StringComparison.OrdinalIgnoreCase);
+            if (!on && !args[3].Equals("off", StringComparison.OrdinalIgnoreCase))
+            {
+                player.Out.SendMessage(usage, eChatType.CT_System, eChatLoc.CL_SystemWindow);
+                return;
+            }
+            player.Out.SendMessage(AutoEquipMessage(companion.Name, on), eChatType.CT_System, eChatLoc.CL_SystemWindow);
+            companion.SetCompanionAutoEquip(on);
         }
 
         private static void Build(GamePlayer player, string[] args)
