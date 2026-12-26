@@ -1099,9 +1099,10 @@ public static partial class BotLedGroups
     /// An item in a group with the player and gamebots (<see cref="Route"/>): an upgrade for the player goes to them; else
     /// an upgrade for a gamebot in range goes to the one it improves most; else the rotation gives the player
     /// <see cref="LootWeight"/> shares and the rest go at random to the gamebots in range. False when the group is not
-    /// mixed (the old rules apply).
+    /// mixed (the old rules apply). An automatic pickup (<paramref name="auto"/>) follows each player's /autoloot mode: a
+    /// player's turn they don't want stays on the ground for them.
     /// </summary>
-    public static bool TrySplitItem(Group group, WorldInventoryItem item, out TryPickUpResult result)
+    public static bool TrySplitItem(Group group, WorldInventoryItem item, bool auto, out TryPickUpResult result)
     {
         result = TryPickUpResult.DoesNotWant;
         if (group == null || item == null)
@@ -1115,12 +1116,13 @@ public static partial class BotLedGroups
         GamePlayer[] players = members.OfType<GamePlayer>()
             .Where(player => player.ObjectState == GameObject.eObjectState.Active && player.AutoSplitLoot && player.CanSeeObject(item))
             .OrderBy(_ => Random.Shared.Next()).ToArray();
+        GamePlayer[] takers = auto ? players.Where(player => PlayerAutoLoot.Wants(player, item.Item)).ToArray() : players;
         GameBot[] bots = members.OfType<GameBot>().Where(bot => TakesLoot(bot, item)).OrderBy(_ => Random.Shared.Next()).ToArray();
         LootLedger ledger = Ledgers.GetOrCreateValue(group);
         lock (ledger)
         {
             // (a) an upgrade for the player, (b) else an upgrade for the gamebot it improves most, (c) else the rotation.
-            GamePlayer upgradeFor = players.FirstOrDefault(player => IsUpgradeFor(player, item.Item));
+            GamePlayer upgradeFor = takers.FirstOrDefault(player => PlayerAutoLoot.IsUpgradeFor(player, item.Item));
             int?[] gains = bots.Select(bot => BotUpgradeGain(bot, item.Item)).ToArray();
             LootRoute route = Route(upgradeFor != null, gains.Any(gain => gain != null), ledger, LootWeight, bots.Length, players.Length > 0);
             if (route == LootRoute.UpgradePlayer && GiveToAPlayer(group, [upgradeFor], item, ledger, LootRoute.UpgradePlayer))
@@ -1142,7 +1144,14 @@ public static partial class BotLedGroups
                 }
             }
             bool playersTurn = players.Length > 0 && NextItemGoesToPlayer(ledger, LootWeight, bots.Length);
-            if (playersTurn && GiveToAPlayer(group, players, item, ledger, LootRoute.RotationPlayer))
+            if (playersTurn && takers.Length == 0)
+            {
+                ledger.Record(true);
+                item.LeftFor = players[0];
+                result = TryPickUpResult.Blocked;
+                return true;
+            }
+            if (playersTurn && GiveToAPlayer(group, takers, item, ledger, LootRoute.RotationPlayer))
             {
                 result = TryPickUpResult.Success;
                 return true;
@@ -1156,7 +1165,7 @@ public static partial class BotLedGroups
                 }
             }
             // No gamebot could carry it: a player who can still has it.
-            if (!playersTurn && GiveToAPlayer(group, players, item, ledger, LootRoute.RotationPlayer))
+            if (!playersTurn && GiveToAPlayer(group, takers, item, ledger, LootRoute.RotationPlayer))
             {
                 result = TryPickUpResult.Success;
                 return true;
@@ -1229,49 +1238,6 @@ public static partial class BotLedGroups
         }
         return false;
     }
-
-    private static readonly eInventorySlot[] ArmourAndJewellery =
-    [
-        eInventorySlot.HeadArmor, eInventorySlot.HandsArmor, eInventorySlot.FeetArmor, eInventorySlot.TorsoArmor, eInventorySlot.Cloak,
-        eInventorySlot.LegsArmor, eInventorySlot.ArmsArmor, eInventorySlot.Jewelry, eInventorySlot.Neck, eInventorySlot.Waist,
-        eInventorySlot.LeftBracer, eInventorySlot.RightBracer, eInventorySlot.LeftRing, eInventorySlot.RightRing, eInventorySlot.Mythical,
-    ];
-
-    private static readonly eInventorySlot[] Weapons =
-        [eInventorySlot.RightHandWeapon, eInventorySlot.LeftHandWeapon, eInventorySlot.TwoHandWeapon, eInventorySlot.DistanceWeapon];
-
-    /// <summary>The item beats what the player wears in its slot (rings and bracers: the weaker of the two), and the class can use it.</summary>
-    public static bool IsUpgradeFor(GamePlayer player, DbInventoryItem item)
-    {
-        if (player?.Inventory == null || item?.Template == null || item.IsStackable)
-            return false;
-        try
-        {
-            var slot = (eInventorySlot)item.Item_Type;
-            bool armour = ArmourAndJewellery.Contains(slot);
-            bool known = armour || Weapons.Contains(slot);
-            if (!known)
-                return false;
-            DbInventoryItem worn = slot is eInventorySlot.LeftRing or eInventorySlot.RightRing
-                ? Weaker(player.Inventory.GetItem(eInventorySlot.LeftRing), player.Inventory.GetItem(eInventorySlot.RightRing))
-                : slot is eInventorySlot.LeftBracer or eInventorySlot.RightBracer
-                ? Weaker(player.Inventory.GetItem(eInventorySlot.LeftBracer), player.Inventory.GetItem(eInventorySlot.RightBracer))
-                : player.Inventory.GetItem(slot);
-            bool canUse = GameServer.ServerRules.CheckAbilityToUseItem(player, item.Template);
-            return IsUpgradeForPlayer(canUse, item.LevelRequirement, player.Level, true, worn != null, armour,
-                AutonomousBotEconomy.EquipmentValue(item), AutonomousBotEconomy.EquipmentValue(worn), MinimumUpgradeGain);
-        }
-        catch (Exception)
-        {
-            return false;
-        }
-
-        static DbInventoryItem Weaker(DbInventoryItem a, DbInventoryItem b) =>
-            a == null || b == null ? null : AutonomousBotEconomy.EquipmentValue(a) <= AutonomousBotEconomy.EquipmentValue(b) ? a : b;
-    }
-
-    /// <summary>The gamebots' own upgrade margin (AutonomousBotEconomy).</summary>
-    public const int MinimumUpgradeGain = 8;
 
     #endregion
 }

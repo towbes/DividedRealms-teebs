@@ -118,8 +118,11 @@ NORMAL PLAYER COMMANDS
   Handler: DOL.GS.Commands.AssistCommandHandler
 
 /autoloot
-  automaticly pick up any loot that drops in your area
-  /autoloot <on/off>
+  Choose what you pick up automatically, alone or in a group
+  /autoloot (show the current setting)
+  /autoloot on (everything)
+  /autoloot upgrades (coins, upgrades and anything that is not gear; other gear stays on the ground)
+  /autoloot off (nothing)
   Handler: DOL.GS.Commands.AutolootCommandHandler
 
 /autosplit

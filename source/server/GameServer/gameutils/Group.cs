@@ -654,6 +654,12 @@ LivingLeader != owner ||
 
         public TryPickUpResult TryAutoPickUpMoney(GameMoney money)
         {
+            // Nobody in sight autoloots: the coin waits on the ground. One who does picks it up for everyone, as by hand.
+            GamePlayer[] inSight = GetPlayersInTheGroup()
+                .Where(player => player.ObjectState is eObjectState.Active && player.CanSeeObject(money)).ToArray();
+            if (inSight.Length > 0 && inSight.All(player => !player.Autoloot))
+                return TryPickUpResult.Blocked;
+
             // A group with the player and gamebots, whoever leads: coin split by member in range, the player counting
             // as two (owner 2026-11-04, BotLedGroups.TrySplitMoney).
             if (BotLedGroups.TrySplitMoney(this, money, out TryPickUpResult mixed))
@@ -689,7 +695,7 @@ LivingLeader != owner ||
         {
             // A group with the player and gamebots, whoever leads: the item rotation with the player's share and
             // upgrades first (owner 2026-11-04, BotLedGroups.TrySplitItem).
-            if (BotLedGroups.TrySplitItem(this, inventoryItem, out TryPickUpResult mixed))
+            if (BotLedGroups.TrySplitItem(this, inventoryItem, true, out TryPickUpResult mixed))
                 return mixed;
             if (Leader == null)
             {
@@ -706,8 +712,8 @@ LivingLeader != owner ||
                 }
                 return TryPickUpResult.Blocked;
             }
-            // We don't care if players have auto loot enabled, or if they can see the item (the item isn't added to the world yet anyway), or who attacked last, etc.
-            return TryPickUpItem(Leader, inventoryItem);
+            // Each member's /autoloot mode decides whether the item may go to them (PlayerAutoLoot).
+            return SplitItem(Leader, inventoryItem, true);
         }
 
         public TryPickUpResult TryPickUpMoney(GamePlayer source, GameMoney money)
@@ -759,8 +765,23 @@ LivingLeader != owner ||
 
         public TryPickUpResult TryPickUpItem(GamePlayer source, WorldInventoryItem item)
         {
-            if (BotLedGroups.TrySplitItem(this, item, out TryPickUpResult mixed))
+            if (BotLedGroups.TrySplitItem(this, item, false, out TryPickUpResult mixed))
                 return mixed;
+            return SplitItem(source, item, false);
+        }
+
+        /// <summary>Gives the item to an account companion it is an upgrade for, and tells the group.</summary>
+        public bool TryGiveToCompanion(WorldInventoryItem item)
+        {
+            if (!AccountCompanionManager.TryGiveUpgrade(this, item, out GameBot companion))
+                return false;
+            SendMessageToGroupMembers($"{companion.Name} takes {item.Item.GetName(1, false)} and equips it.", eChatType.CT_System, eChatLoc.CL_SystemWindow);
+            _ = item.RemoveFromWorld();
+            return true;
+        }
+
+        private TryPickUpResult SplitItem(GamePlayer source, WorldInventoryItem item, bool auto)
+        {
             item.AssertLockAcquisition();
 
             // A group is only able to pick up items if auto split is enabled. Otherwise, solo logic should apply.
@@ -772,12 +793,8 @@ LivingLeader != owner ||
                 return TryPickUpResult.DoesNotWant;
 
             // An account companion takes a drop only when it is an upgrade it will wear.
-            if (AccountCompanionManager.TryGiveUpgrade(this, item, out GameBot companion))
-            {
-                SendMessageToGroupMembers($"{companion.Name} takes {item.Item.GetName(1, false)} and equips it.", eChatType.CT_System, eChatLoc.CL_SystemWindow);
-                _ = item.RemoveFromWorld();
+            if (TryGiveToCompanion(item))
                 return TryPickUpResult.Success;
-            }
 
             List<GamePlayer> eligibleMembers = new(8);
 
@@ -793,6 +810,10 @@ LivingLeader != owner ||
                 source.Out.SendMessage(LanguageMgr.GetTranslation(source.Client.Account.Language, "GamePlayer.PickupObject.NoOneWantsThis", item.Name), eChatType.CT_System, eChatLoc.CL_SystemWindow);
                 return TryPickUpResult.Blocked;
             }
+
+            // Left on the ground for the group; Blocked keeps it from the kill's other owners.
+            if (auto && eligibleMembers.RemoveAll(member => !PlayerAutoLoot.Wants(member, item.Item)) > 0 && eligibleMembers.Count == 0)
+                return TryPickUpResult.Blocked;
 
             if (!GiveItemToRandomEligibleMember(eligibleMembers, item.Item, out GamePlayer eligibleMember))
                 return TryPickUpResult.Blocked;

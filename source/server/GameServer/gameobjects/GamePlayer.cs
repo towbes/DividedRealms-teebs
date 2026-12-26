@@ -438,6 +438,15 @@ namespace DOL.GS
             set { if (DBCharacter != null) DBCharacter.Autoloot = value; }
         }
 
+        private bool? _autolootUpgradesOnly;
+
+        /// <summary>With Autoloot on: pick up only coin, non-gear and upgrades (/autoloot upgrades, PlayerAutoLoot).</summary>
+        public bool AutolootUpgradesOnly
+        {
+            get => _autolootUpgradesOnly ??= PlayerAutoLoot.LoadUpgradesOnly(this);
+            set => _autolootUpgradesOnly = value;
+        }
+
         /// <summary>
         /// Gets or sets the advisor flag for this player
         /// (delegate to property in PlayerCharacter)
@@ -10029,7 +10038,17 @@ namespace DOL.GS
 
         public TryPickUpResult TryAutoPickUpItem(WorldInventoryItem inventoryItem)
         {
-            return Autoloot ? TryPickUpItem(this, inventoryItem) : TryPickUpResult.DoesNotWant;
+            if (PlayerAutoLoot.Wants(this, inventoryItem.Item))
+                return TryPickUpItem(this, inventoryItem);
+
+            // An item made for the player that is no upgrade may still be one for a companion of theirs. Not with other
+            // players in the group: it is this player's to give away.
+            Group group = Group;
+            if (Autoloot && group is { AutosplitLoot: true } && group.GetPlayersInTheGroup().Count == 1 &&
+                group.TryGiveToCompanion(inventoryItem))
+                return TryPickUpResult.Success;
+
+            return TryPickUpResult.DoesNotWant;
         }
 
         public TryPickUpResult TryPickUpMoney(GamePlayer source, GameMoney money)

@@ -24,28 +24,39 @@ namespace DOL.GS.Commands
 	[CmdAttribute(
 		"&autoloot",
 		ePrivLevel.Player,
-		"automaticly pick up any loot that drops in your area",
-		"/autoloot <on/off>")]
+		"Choose what you pick up automatically, alone or in a group",
+		"/autoloot (show the current setting)",
+		"/autoloot on (everything)",
+		"/autoloot upgrades (coins, upgrades and anything that is not gear; other gear stays on the ground)",
+		"/autoloot off (nothing)")]
 	public class AutolootCommandHandler : AbstractCommandHandler, ICommandHandler
 	{
 		public void OnCommand(GameClient client, string[] args)
 		{
 			if (args.Length < 2)
 			{
+				DisplayMessage(client, Describe(client, PlayerAutoLoot.ModeOf(client.Player)));
+				DisplayMessage(client, "Use /autoloot on, /autoloot upgrades or /autoloot off to change it.");
+				return;
+			}
+
+			if (!PlayerAutoLoot.TryParse(args[1], out eAutoLootMode mode))
+			{
 				DisplaySyntax(client);
 				return;
 			}
 
-			if (args[1].ToLower().Equals("on"))
-			{
-				client.Player.Autoloot = true;
-				DisplayMessage(client, LanguageMgr.GetTranslation(client.Account.Language, "Scripts.Players.Autoloot.On"));
-            }
-			else if (args[1].ToLower().Equals("off"))
-			{
-				client.Player.Autoloot = false;
-				DisplayMessage(client, LanguageMgr.GetTranslation(client.Account.Language, "Scripts.Players.Autoloot.Off"));
-            }
+			bool saved = PlayerAutoLoot.SetMode(client.Player, mode);
+			DisplayMessage(client, Describe(client, mode));
+			if (!saved)
+				DisplayMessage(client, "This could not be saved, so it lasts only until you log out.");
 		}
+
+		private static string Describe(GameClient client, eAutoLootMode mode) => mode switch
+		{
+			eAutoLootMode.Upgrades => "Your autoloot is set to upgrades. You pick up coins, gear that improves on yours and anything that is not gear. Other gear stays on the ground.",
+			eAutoLootMode.Off => LanguageMgr.GetTranslation(client.Account.Language, "Scripts.Players.Autoloot.Off"),
+			_ => LanguageMgr.GetTranslation(client.Account.Language, "Scripts.Players.Autoloot.On"),
+		};
 	}
 }

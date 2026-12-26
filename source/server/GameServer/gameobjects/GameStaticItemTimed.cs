@@ -75,15 +75,19 @@ namespace DOL.GS
 
         /// <summary>
         /// True when this drop is the player's own personal loot: the player owns it and neither their group nor
-        /// battlegroup does. A hand pickup of such an item must not go through the group's autosplit.
+        /// battlegroup does, or it was left for them (LeftFor). A hand pickup of such an item must not go through the
+        /// group's autosplit.
         /// </summary>
         public bool IsPersonalTo(GamePlayer player, IGameStaticItemOwner group, IGameStaticItemOwner battleGroup)
         {
             return player != null
-                && Owners.Contains(player)
+                && (LeftFor == player || Owners.Contains(player)
                 && (group == null || !Owners.Contains(group))
-                && (battleGroup == null || !Owners.Contains(battleGroup));
+                && (battleGroup == null || !Owners.Contains(battleGroup)));
         }
+
+        /// <summary>The player whose turn in the group's rotation this was, when their /autoloot mode left it on the ground.</summary>
+        public GamePlayer LeftFor { get; set; }
 
         public void AssertLockAcquisition()
         {

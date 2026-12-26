@@ -48,8 +48,21 @@ namespace DOL.GS
 
             public static Profile For(GameBot bot)
             {
-                var profile = new Profile { Level = Math.Max(1, (int)bot.Level) };
-                if (bot.CharacterClass is ICharacterClass cls)
+                IList<Specialization> trained;
+                try { trained = bot.GetSpecList(); }
+                catch (NullReferenceException) { trained = Array.Empty<Specialization>(); } // a bot not fully set up (tests)
+                return Build(bot.Level, bot.CharacterClass, bot.BotSpec?.SpecLines?.Select(line => line.Spec), trained, bot.Inventory);
+            }
+
+            /// <summary>A real player: the lines they have trained stand for the build.</summary>
+            public static Profile For(GamePlayer player) =>
+                Build(player.Level, player.CharacterClass, null, player.GetSpecList(), player.Inventory);
+
+            private static Profile Build(int level, ICharacterClass cls, IEnumerable<string> planned, IList<Specialization> trained,
+                IGameInventory inventory)
+            {
+                var profile = new Profile { Level = Math.Max(1, level) };
+                if (cls != null)
                 {
                     profile.Primary = cls.PrimaryStat;
                     profile.Secondary = cls.SecondaryStat;
@@ -58,13 +71,10 @@ namespace DOL.GS
                     profile.ClassType = cls.ClassType;
                 }
                 var lines = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                if (bot.BotSpec?.SpecLines != null)
-                    foreach (BotSpecLine line in bot.BotSpec.SpecLines)
-                        if (!string.IsNullOrEmpty(line.Spec))
-                            lines.Add(line.Spec);
-                IList<Specialization> trained;
-                try { trained = bot.GetSpecList(); }
-                catch (NullReferenceException) { trained = Array.Empty<Specialization>(); } // a bot not fully set up (tests)
+                if (planned != null)
+                    foreach (string line in planned)
+                        if (!string.IsNullOrEmpty(line))
+                            lines.Add(line);
                 foreach (Specialization spec in trained)
                     if (spec != null && spec.Level > 1)
                         lines.Add(spec.KeyName);
@@ -78,10 +88,10 @@ namespace DOL.GS
                         profile.Foci.Add(focus);
                 }
                 profile.FillRoles();
-                if (bot.Inventory != null)
+                if (inventory != null)
                 {
                     Span<(eProperty, int)> buffer = stackalloc (eProperty, int)[BonusSlots];
-                    foreach (DbInventoryItem item in bot.Inventory.EquippedItems)
+                    foreach (DbInventoryItem item in inventory.EquippedItems)
                         foreach ((eProperty property, int value) in ReadBonuses(item, buffer))
                             profile.Worn[property] = profile.WornBonus(property) + value;
                 }
