@@ -211,8 +211,8 @@ namespace DOL.GS
                 spot.Position.Y + (float)(Math.Sin(angle) * radius), spot.Position.Z);
             Zone zone = bot.CurrentRegion?.GetZone((int)spot.Position.X, (int)spot.Position.Y);
             if (zone == null) return desired;
-            return PathfindingProvider.Instance.GetMoveAlongSurface(zone, spot.Position, desired,
-                PathfindingProvider.Instance.DefaultFilters) ?? spot.Position;
+            return CompanionFollowPolicy.GroundedSpot(PathfindingProvider.Instance, zone, spot.Position, desired,
+                zone.IsUnderwater((int)spot.Position.X, (int)spot.Position.Y, (int)spot.Position.Z));
         }
 
         private static int Distance(GameObject living, Vector3 point)

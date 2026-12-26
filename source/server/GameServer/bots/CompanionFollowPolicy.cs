@@ -180,8 +180,23 @@ namespace DOL.GS
             if (leader.IsMoving) point = Predict(point, For(bot).LeaderVelocity, leader.MaxSpeed);
             Vector3 origin = new(leader.X, leader.Y, leader.Z);
             if (leader.CurrentZone == null) return point;
-            return PathfindingProvider.Instance.GetMoveAlongSurface(leader.CurrentZone, origin, point,
-                PathfindingProvider.Instance.DefaultFilters) ?? origin;
+            return GroundedSpot(PathfindingProvider.Instance, leader.CurrentZone, origin, point,
+                leader.IsSwimming || leader.IsUnderwater);
+        }
+
+        /// <summary>
+        /// A formation spot on the ground around <paramref name="origin"/>. GetMoveAlongSurface alone keeps the origin's
+        /// height, so on a hill the spot hung in the air or lay under the ground: the companion walked to it, was snapped to
+        /// the floor as it stopped, was then too far from the spot, and hopped like that for as long as the leader stood
+        /// still. In water the origin's depth is kept.
+        /// </summary>
+        public static Vector3 GroundedSpot(IPathfindingMgr nav, Zone zone, Vector3 origin, Vector3 point, bool keepDepth)
+        {
+            if (!keepDepth && AutonomousNavigationSurface.MoveAlongGround(nav, zone, origin, point) is Vector3 ground)
+                return ground;
+            Vector3 spot = nav.GetMoveAlongSurface(zone, origin, point, nav.DefaultFilters) ?? origin;
+            // No ground height on a few polygon edges (about 1 in 100 spots): use the floor the bot is snapped to when it stops.
+            return !keepDepth && AutonomousNavigationSurface.TryFloor(nav, zone, spot, out Vector3 floor) ? floor : spot;
         }
 
         public static bool SendsDruidPet(GameBot bot) => Applies(bot) &&
